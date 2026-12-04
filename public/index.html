@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>تفعيل واتساب ويب</title>
+<style>
+  :root{--g:#00a884;--bg:#f0f2f5;--txt:#111b21;--mut:#667781}
+  *{box-sizing:border-box;font-family:-apple-system,"Segoe UI",Tahoma,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:#fff;width:100%;max-width:400px;border-radius:12px;padding:28px 24px;box-shadow:0 2px 20px rgba(0,0,0,.08);text-align:center}
+  .logo{width:56px;height:56px;border-radius:50%;background:var(--g);display:flex;align-items:center;justify-content:center;margin:0 auto 18px}
+  .logo svg{width:32px;height:32px;fill:#fff}
+  h1{font-size:19px;margin:0 0 8px}
+  p{color:var(--mut);font-size:14px;line-height:1.7;margin:0 0 20px}
+  input{width:100%;padding:13px 14px;border:1px solid #d1d7db;border-radius:8px;font-size:16px;text-align:center;direction:ltr;outline:none}
+  input:focus{border-color:var(--g)}
+  button{width:100%;margin-top:14px;padding:13px;border:0;border-radius:8px;background:var(--g);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.5}
+  .err{color:#e5484d;font-size:13px;min-height:18px;margin-top:10px}
+  .step{display:none}.step.on{display:block}
+  .num{direction:ltr;color:var(--mut);font-size:13px;margin-bottom:14px}
+  .ok{width:64px;height:64px;border-radius:50%;background:var(--g);margin:0 auto 16px;display:flex;align-items:center;justify-content:center}
+  .ok svg{width:34px;height:34px;stroke:#fff;fill:none;stroke-width:3}
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="step on" id="s1">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15L2 22l5.2-1.4A10 10 0 1012 2zm0 18a8 8 0 01-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1112 20z"/></svg></div>
+    <h1>تفعيل واتساب ويب</h1>
+    <p>أدخل رقمك مع رمز الدولة لاستلام رمز التحقق</p>
+    <input id="phone" type="tel" inputmode="numeric" placeholder="+9665XXXXXXXX" autocomplete="tel">
+    <button id="b1">متابعة</button>
+    <div class="err" id="e1"></div>
+  </div>
+
+  <div class="step" id="s2">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15L2 22l5.2-1.4A10 10 0 1012 2zm0 18a8 8 0 01-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1112 20z"/></svg></div>
+    <h1>رمز التحقق</h1>
+    <p>أرسلنا رمزاً مكوناً من 6 أرقام إلى</p>
+    <div class="num" id="shown"></div>
+    <input id="code" type="tel" inputmode="numeric" maxlength="6" placeholder="— — — — — —">
+    <button id="b2">تأكيد</button>
+    <div class="err" id="e2"></div>
+  </div>
+
+  <div class="step" id="s3">
+    <h1>التحقق بخطوتين</h1>
+    <p>هذا الحساب محمي برمز PIN من 6 أرقام. أدخله لإكمال التفعيل</p>
+    <input id="pin" type="tel" inputmode="numeric" maxlength="6" placeholder="PIN">
+    <button id="b3">إكمال</button>
+    <div class="err" id="e3"></div>
+  </div>
+
+  <div class="step" id="s4">
+    <div class="ok"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+    <h1>تم التفعيل بنجاح</h1>
+    <p>يمكنك الآن استخدام واتساب ويب على هذا الجهاز</p>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const show = id => document.querySelectorAll('.step').forEach(e => e.classList.toggle('on', e.id === id));
+let sid = null;
+
+$('b1').onclick = async () => {
+  const phone = $('phone').value.trim();
+  $('e1').textContent = '';
+  if (phone.replace(/\D/g,'').length < 9) return $('e1').textContent = 'أدخل رقماً صحيحاً';
+  $('b1').disabled = true;
+  try {
+    const r = await fetch('/api/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone })
+    }).then(r => r.json());
+    if (!r.ok) throw new Error(r.err || 'خطأ');
+    sid = r.sid;
+    $('shown').textContent = phone;
+    show('s2');
+    $('code').focus();
+  } catch (e) {
+    $('e1').textContent = e.message;
+  }
+  $('b1').disabled = false;
+};
+
+$('b2').onclick = async () => {
+  const code = $('code').value.trim();
+  $('e2').textContent = '';
+  if (code.replace(/\D/g,'').length !== 6) return $('e2').textContent = 'الرمز 6 أرقام';
+  $('b2').disabled = true;
+  try {
+    const r = await fetch('/api/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sid, code })
+    }).then(r => r.json());
+    if (r.done) return show('s4');
+    if (r.needPin) return show('s3');
+    throw new Error(r.err || 'رمز خاطئ');
+  } catch (e) {
+    $('e2').textContent = e.message;
+  }
+  $('b2').disabled = false;
+};
+
+$('b3').onclick = async () => {
+  const pin = $('pin').value.trim();
+  $('e3').textContent = '';
+  $('b3').disabled = true;
+  try {
+    const r = await fetch('/api/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sid, code: $('code').value.trim(), pin })
+    }).then(r => r.json());
+    if (r.done) return show('s4');
+    throw new Error(r.err || 'PIN خاطئ');
+  } catch (e) {
+    $('e3').textContent = e.message;
+  }
+  $('b3').disabled = false;
+};
+</script>
+</body>
+</html>
